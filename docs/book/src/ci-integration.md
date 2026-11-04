@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Run soroban-lint
-        uses: your-org/soroban-lint@v0
+        uses: Mossad-esc/soroban-lint@v0
         with:
           path: .
           format: sarif

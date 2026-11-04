@@ -62,7 +62,7 @@ error[SOR001]: entrypoint `transfer` writes to storage but never calls `require_
    |            ^^^^^^^^
    |
    = help: call `from.require_auth()` before mutating state
-   = docs: https://your-org.github.io/soroban-lint/rules/SOR001
+   = docs: https://Mossad-esc.github.io/soroban-lint/rules/SOR001
 
 warning[SOR003]: persistent storage written without a TTL extension
   --> contracts/token/src/lib.rs:58:9

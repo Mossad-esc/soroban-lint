@@ -102,7 +102,7 @@ error[SOR001]: entrypoint `transfer` writes to storage but never calls `require_
    |            ^^^^^^^^
    |
    = help: call `from.require_auth()` before mutating state
-   = docs: https://your-org.github.io/soroban-lint/rules/SOR001
+   = docs: https://Mossad-esc.github.io/soroban-lint/rules/SOR001
 
 warning[SOR003]: persistent storage written without a TTL extension
   --> contracts/token/src/lib.rs:58:9
@@ -129,7 +129,7 @@ cargo install soroban-lint
 ### From source
 
 ```bash
-git clone https://github.com/your-org/soroban-lint.git
+git clone https://github.com/Mossad-esc/soroban-lint.git
 cd soroban-lint
 cargo build --release
 ./target/release/soroban-lint --version
@@ -137,7 +137,7 @@ cargo build --release
 
 ### Prebuilt binaries
 
-Download binaries for Linux, macOS, and Windows from the [Releases](https://github.com/your-org/soroban-lint/releases) page.
+Download binaries for Linux, macOS, and Windows from the [Releases](https://github.com/Mossad-esc/soroban-lint/releases) page.
 
 ### As a cargo subcommand
 
@@ -611,7 +611,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Run soroban-lint
-        uses: your-org/soroban-lint@v0
+        uses: Mossad-esc/soroban-lint@v0
         with:
           path: .
           format: sarif
