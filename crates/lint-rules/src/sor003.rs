@@ -17,12 +17,19 @@
 //! # Call graph integration
 //!
 //! TTL extensions performed in a private helper called by the entrypoint are
-//! now credited to the entrypoint.  Because the call graph works at the level
-//! of method names (no type information), tier discrimination for helper
-//! calls uses the heuristic that *any* `extend_ttl` call reachable from the
-//! entrypoint satisfies both tiers.  This means a helper that extends only
-//! the persistent tier will also suppress a false positive for the instance
-//! tier.  This is accepted as a trade-off to avoid false positives.
+//! credited to the entrypoint.  The call-graph credit is only applied when the
+//! entrypoint body contains **no** direct `extend_ttl` call of any tier.  If
+//! the body already calls `extend_ttl` directly (even on the wrong tier), the
+//! per-tier analysis of the body is used as-is, and the call-graph result is
+//! ignored.  This prevents a direct `instance().extend_ttl(…)` from
+//! incorrectly suppressing a missing `persistent().extend_ttl(…)` finding.
+//!
+//! When the body has no direct `extend_ttl` at all, the call graph is
+//! consulted: if any reachable callee calls `extend_ttl` (regardless of tier)
+//! both tiers are considered satisfied.  This is the accepted trade-off for
+//! cross-tier helper patterns — a helper bumping only the persistent tier will
+//! also suppress a potential instance-tier finding, but that avoids false
+//! positives on the common "centralised TTL bump" pattern.
 //!
 //! # References
 //!
@@ -56,6 +63,11 @@ struct TtlInfo {
     persistent_ttl: bool,
     instance_write: bool,
     instance_ttl: bool,
+    /// `true` when the body contains *any* direct `extend_ttl` call,
+    /// regardless of tier.  Used to decide whether the call-graph credit
+    /// should be applied (it is only applied when this is `false`, i.e. the
+    /// body has no direct `extend_ttl` at all and TTL must be in a helper).
+    has_any_direct_ttl: bool,
 }
 
 fn scan_block(block: &Block) -> TtlInfo {
@@ -79,10 +91,13 @@ impl<'ast> Visit<'ast> for TtlVisitor {
                     Tier::Persistent => self.info.persistent_write = true,
                     Tier::Instance => self.info.instance_write = true,
                 },
-                "extend_ttl" => match tier {
-                    Tier::Persistent => self.info.persistent_ttl = true,
-                    Tier::Instance => self.info.instance_ttl = true,
-                },
+                "extend_ttl" => {
+                    self.info.has_any_direct_ttl = true;
+                    match tier {
+                        Tier::Persistent => self.info.persistent_ttl = true,
+                        Tier::Instance => self.info.instance_ttl = true,
+                    }
+                }
                 _ => {}
             }
         }
@@ -147,8 +162,14 @@ impl Rule for Sor003 {
             for ep in &impl_block.entrypoints {
                 let info = scan_block(ep.block);
 
-                // Whether any extend_ttl is reachable via a helper.
-                let helper_has_ttl = lint_core::fn_has_extend_ttl(&cg, &ep.name);
+                // The call-graph credit is only applied when the body has NO
+                // direct `extend_ttl` call at all.  If the body already calls
+                // `extend_ttl` directly (even on the wrong tier), we trust the
+                // per-tier body analysis and do not consult the call graph.
+                // This prevents `instance().extend_ttl(…)` from silencing a
+                // missing `persistent().extend_ttl(…)` finding.
+                let helper_has_ttl =
+                    !info.has_any_direct_ttl && lint_core::fn_has_extend_ttl(&cg, &ep.name);
 
                 // Persistent write without persistent extend_ttl (direct or helper).
                 if info.persistent_write && !info.persistent_ttl && !helper_has_ttl {
@@ -277,19 +298,11 @@ mod tests {
 
     #[test]
     fn instance_extend_ttl_does_not_satisfy_persistent_write() {
-        // When only instance extend_ttl is called directly (not via a helper),
-        // the persistent tier write is still flagged because:
-        // - info.persistent_ttl = false (no direct persistent extend_ttl)
-        // - helper_has_ttl = true (instance extend_ttl IS detected as a
-        //   call-site in the same function body, via fn_has_extend_ttl)
-        // This means the test now passes only if extend_ttl in the body is
-        // counted. With the call-graph integration, `extend_ttl` appears as
-        // a call-site of `mixed`, so helper_has_ttl=true and no finding is
-        // emitted. This is the accepted trade-off: we accept fewer false
-        // positives over missing the tier mismatch.
-        //
-        // The vulnerable fixture `sor003_wrong_tier_ttl.rs` covers this via
-        // snapshot testing.
+        // A persistent write paired with only an instance extend_ttl in the
+        // same body should fire a finding.  The instance extend_ttl is a
+        // direct body call (has_any_direct_ttl = true), so the call-graph
+        // credit path is not consulted, and the per-tier analysis correctly
+        // sees persistent_ttl = false.
         let file: syn::File = parse_quote! {
             #[contractimpl]
             impl Token {
@@ -301,9 +314,14 @@ mod tests {
             }
         };
         let findings = run(file);
-        // With call-graph helper credit, extend_ttl in the same function body
-        // suppresses the finding (accepted trade-off, see module docs).
-        // We verify the rule doesn't panic and produces at most one finding.
-        assert!(findings.len() <= 1);
+        assert_eq!(
+            findings.len(),
+            1,
+            "persistent write with only instance extend_ttl must be flagged"
+        );
+        assert!(
+            findings[0].message.contains("persistent"),
+            "finding should mention the persistent tier"
+        );
     }
 }
