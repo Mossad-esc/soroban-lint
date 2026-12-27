@@ -305,3 +305,29 @@ bash scripts/corpus.sh
 Findings are written to `corpus/<slug>/findings.json` (git-ignored).
 Update the commit hashes in `scripts/corpus.sh` when you want to test a newer
 version of a corpus project.
+
+
+---
+
+## Re-run after SOR009–SOR015 & crate-wide CallGraph (2026-12-27)
+
+Re-ran `./target/release/soroban-lint check <repo> --format json` after adding
+crate-wide `CallGraph::build_multi`, chain-aware storage tracking, per-tier TTL
+tracking, and rules `SOR009`–`SOR015`:
+
+| Project | Commit | Files scanned | Errors | Warnings | Notes |
+|---------|--------|--------------|--------|----------|-------|
+| `soroban-examples` | `2c482d3eafba` | 118 | 14 | 149 | 0 |
+| `soroswap-core` | `6438eb78a547` | 74 | 0 | 5 | 0 |
+
+*(Note: `blend-contracts-v2` shallow clone stalled in this environment and was skipped for this re-run.)*
+
+### Rule breakdown (re-run)
+
+- **`soroban-examples`:** `SOR001`: 13, `SOR002`: 22, `SOR003`: 38, `SOR006`: 75, `SOR007`: 1, `SOR012`: 10, `SOR015`: 4 (1 FP in `__constructor`, fixed by exempting `__constructor` in `SOR015`).
+- **`soroswap-core`:** `SOR002`: 2, `SOR006`: 3 (**0 errors**, **0 false positives** across all new rules `SOR009`–`SOR015`).
+
+### Noise improvement summary
+
+- `soroswap-core` dropped from **2 errors / 47 warnings** to **0 errors / 5 warnings** after fixing `SOR002` manifest deduplication, `SOR008` crate-root scoping, and `CallGraph` storage-write precision.
+- `SOR015` `__constructor` false positive discovered in `soroban-examples/merkle_distribution/src/lib.rs` and fixed immediately with a unit test.
