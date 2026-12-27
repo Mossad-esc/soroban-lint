@@ -48,11 +48,23 @@ impl Rule for Sor011 {
                 scan_function(&ep.name, ep.block, ctx.path(), severity, &mut findings);
             }
             for helper in &impl_block.helpers {
-                scan_function(&helper.name, helper.block, ctx.path(), severity, &mut findings);
+                scan_function(
+                    &helper.name,
+                    helper.block,
+                    ctx.path(),
+                    severity,
+                    &mut findings,
+                );
             }
         }
         for helper in &ctx.model().helpers {
-            scan_function(&helper.name, helper.block, ctx.path(), severity, &mut findings);
+            scan_function(
+                &helper.name,
+                helper.block,
+                ctx.path(),
+                severity,
+                &mut findings,
+            );
         }
 
         findings
@@ -155,7 +167,10 @@ fn receiver_has_div_method(expr: &Expr) -> bool {
                 if DIV_METHODS.contains(&name.as_str()) {
                     return true;
                 }
-                if matches!(name.as_str(), "unwrap" | "expect" | "unwrap_or" | "unwrap_or_default") {
+                if matches!(
+                    name.as_str(),
+                    "unwrap" | "expect" | "unwrap_or" | "unwrap_or_default"
+                ) {
                     current = &mc.receiver;
                 } else {
                     return false;

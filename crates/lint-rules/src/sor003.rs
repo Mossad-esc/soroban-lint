@@ -165,9 +165,9 @@ impl Rule for Sor003 {
                 // `instance().extend_ttl` helper cannot suppress a missing
                 // `persistent().extend_ttl` write (and vice versa).
                 let persistent_ttl =
-                    info.persistent_ttl || lint_core::fn_has_persistent_extend_ttl(&cg, &ep.name);
+                    info.persistent_ttl || lint_core::fn_has_persistent_extend_ttl(cg, &ep.name);
                 let instance_ttl =
-                    info.instance_ttl || lint_core::fn_has_instance_extend_ttl(&cg, &ep.name);
+                    info.instance_ttl || lint_core::fn_has_instance_extend_ttl(cg, &ep.name);
 
                 // Persistent write without persistent extend_ttl (direct or helper).
                 if info.persistent_write && !persistent_ttl {

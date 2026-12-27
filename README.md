@@ -159,6 +159,7 @@ Commands:
   rules     List available rules
   explain   Show detailed documentation for a rule
   init      Create a default soroban-lint.toml
+  lsp       Run a lightweight stdio Language Server (LSP) for inline editor diagnostics
   help      Print help
 ```
 
@@ -182,6 +183,7 @@ soroban-lint check [PATH ...] [OPTIONS]
 | `--include-tests` | Also analyze `#[cfg(test)]` modules and `tests/` | off |
 | `--baseline <FILE>` | Ignore findings already recorded in this baseline file | none |
 | `--update-baseline` | Write current findings to the `--baseline` file and exit 0 | off |
+| `--changed-since <REF>` | Analyze only Rust files changed relative to a git ref (e.g. `origin/main`) | off |
 
 ### Baselines
 
@@ -214,6 +216,28 @@ soroban-lint explain SOR001        # full documentation in the terminal
 
 ```bash
 soroban-lint init                  # writes soroban-lint.toml with defaults
+```
+
+### `lsp`
+
+Run a lightweight stdio Language Server (JSON-RPC 2.0) for inline diagnostics in any LSP-capable editor (VS Code, Neovim, Helix, Zed):
+
+```bash
+soroban-lint lsp
+```
+
+Supports `initialize`, `textDocument/didOpen`, `textDocument/didChange` (full sync), `textDocument/didSave`, `textDocument/didClose`, `shutdown`, and `exit`. Loads `soroban-lint.toml` from the workspace root and respects inline suppressions.
+
+### Pre-commit hook
+
+This repository ships with `.pre-commit-hooks.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/Mossad-esc/soroban-lint
+    rev: v0.1.0
+    hooks:
+      - id: soroban-lint
 ```
 
 ### Exit codes

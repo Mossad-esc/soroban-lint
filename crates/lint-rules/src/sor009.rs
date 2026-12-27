@@ -56,7 +56,7 @@ impl Rule for Sor009 {
                 if ep.name == "__constructor" {
                     continue;
                 }
-                if let Some(finding) = check_entrypoint(ep, ctx.path(), severity, &cg) {
+                if let Some(finding) = check_entrypoint(ep, ctx.path(), severity, cg) {
                     findings.push(finding);
                 }
             }
