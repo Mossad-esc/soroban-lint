@@ -17,6 +17,10 @@ pub fn rule_doc(rule_id: &str) -> Option<&'static str> {
         "SOR006" => Some(include_str!("../../../docs/rules/SOR006.md")),
         "SOR007" => Some(include_str!("../../../docs/rules/SOR007.md")),
         "SOR008" => Some(include_str!("../../../docs/rules/SOR008.md")),
+        "SOR009" => Some(include_str!("../../../docs/rules/SOR009.md")),
+        "SOR010" => Some(include_str!("../../../docs/rules/SOR010.md")),
+        "SOR011" => Some(include_str!("../../../docs/rules/SOR011.md")),
+        "SOR012" => Some(include_str!("../../../docs/rules/SOR012.md")),
         _ => None,
     }
 }

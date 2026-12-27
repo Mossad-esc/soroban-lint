@@ -96,7 +96,8 @@ struct RawConfig {
 
 /// The known valid rule IDs.
 const KNOWN_RULE_IDS: &[&str] = &[
-    "SOR001", "SOR002", "SOR003", "SOR004", "SOR005", "SOR006", "SOR007", "SOR008",
+    "SOR001", "SOR002", "SOR003", "SOR004", "SOR005", "SOR006", "SOR007", "SOR008", "SOR009",
+    "SOR010", "SOR011", "SOR012",
 ];
 
 /// Resolved `[general]` settings.
@@ -357,6 +358,22 @@ init_names = ["initialize", "init", "setup"]
 [rules.SOR008]
 enabled = true
 severity = "error"
+
+[rules.SOR009]
+enabled = true
+severity = "error"
+
+[rules.SOR010]
+enabled = true
+severity = "warning"
+
+[rules.SOR011]
+enabled = true
+severity = "warning"
+
+[rules.SOR012]
+enabled = true
+severity = "warning"
 
 # Functions that are intentionally permissionless and should not trigger SOR001
 [rules.SOR001.allow_functions]

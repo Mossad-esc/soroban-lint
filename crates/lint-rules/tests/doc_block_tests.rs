@@ -19,6 +19,10 @@ const RULE_DOCS: &[(&str, &str, &str)] = &[
     ("SOR006", "SOR006.md", "sor006"),
     ("SOR007", "SOR007.md", "sor007"),
     ("SOR008", "SOR008.md", "sor008"),
+    ("SOR009", "SOR009.md", "sor009"),
+    ("SOR010", "SOR010.md", "sor010"),
+    ("SOR011", "SOR011.md", "sor011"),
+    ("SOR012", "SOR012.md", "sor012"),
 ];
 
 /// Every docs page must exist.

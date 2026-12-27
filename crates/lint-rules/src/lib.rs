@@ -12,13 +12,14 @@ pub mod sor005;
 pub mod sor006;
 pub mod sor007;
 pub mod sor008;
+pub mod sor009;
+pub mod sor010;
+pub mod sor011;
+pub mod sor012;
 
 use lint_core::{RuleRegistry, RuleStatus};
 
 /// Builds a registry containing every built-in rule.
-///
-/// All rules are currently registered as [`RuleStatus::Planned`]; each rule is
-/// flipped to [`RuleStatus::Implemented`] as its implementation lands.
 #[must_use]
 pub fn builtin_registry() -> RuleRegistry {
     let mut registry = RuleRegistry::new();
@@ -57,6 +58,26 @@ pub fn builtin_registry() -> RuleRegistry {
     registry.register(
         Box::new(sor008::Sor008),
         "Compatibility",
+        RuleStatus::Implemented,
+    );
+    registry.register(
+        Box::new(sor009::Sor009),
+        "Access control",
+        RuleStatus::Implemented,
+    );
+    registry.register(
+        Box::new(sor010::Sor010),
+        "Access control",
+        RuleStatus::Implemented,
+    );
+    registry.register(
+        Box::new(sor011::Sor011),
+        "Arithmetic",
+        RuleStatus::Implemented,
+    );
+    registry.register(
+        Box::new(sor012::Sor012),
+        "Input validation",
         RuleStatus::Implemented,
     );
 
@@ -117,6 +138,30 @@ mod tests {
             "std-or-float-usage",
             Severity::Error,
             "Compatibility",
+        ),
+        (
+            "SOR009",
+            "unprotected-wasm-upgrade",
+            Severity::Error,
+            "Access control",
+        ),
+        (
+            "SOR010",
+            "auth-after-state-write",
+            Severity::Warning,
+            "Access control",
+        ),
+        (
+            "SOR011",
+            "divide-before-multiply",
+            Severity::Warning,
+            "Arithmetic",
+        ),
+        (
+            "SOR012",
+            "negative-amount-unchecked",
+            Severity::Warning,
+            "Input validation",
         ),
     ];
 
