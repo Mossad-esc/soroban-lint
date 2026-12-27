@@ -84,7 +84,7 @@ impl Rule for Sor001 {
                     continue;
                 }
 
-                if let Some(finding) = check_entrypoint(entrypoint, ctx.path(), severity, &cg) {
+                if let Some(finding) = check_entrypoint(entrypoint, ctx.path(), severity, cg) {
                     findings.push(finding);
                 }
             }

@@ -62,7 +62,7 @@ impl Rule for Sor012 {
                 let info = scan_block(ep.block, &amount_params);
                 let has_effect = info.writes_storage
                     || info.calls_token_effect
-                    || lint_core::fn_writes_storage(&cg, &ep.name);
+                    || lint_core::fn_writes_storage(cg, &ep.name);
                 if !has_effect {
                     continue;
                 }
