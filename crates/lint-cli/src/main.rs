@@ -4,6 +4,7 @@ mod cli;
 mod commands;
 mod docs;
 mod exit;
+mod lsp;
 
 use std::process::ExitCode as ProcessExitCode;
 
@@ -41,6 +42,7 @@ fn main() -> ProcessExitCode {
         Command::Rules => commands::rules(),
         Command::Explain(args) => commands::explain(args),
         Command::Init => commands::init(),
+        Command::Lsp => lsp::run_stdio(),
     };
 
     ProcessExitCode::from(outcome.code() as u8)

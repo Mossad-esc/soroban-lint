@@ -68,6 +68,8 @@ pub enum Command {
     Explain(ExplainArgs),
     /// Create a default soroban-lint.toml.
     Init,
+    /// Run a lightweight stdio Language Server (LSP) for inline editor diagnostics.
+    Lsp,
 }
 
 /// Arguments for `check`.
