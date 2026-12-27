@@ -230,14 +230,18 @@ soroban-lint init                  # writes soroban-lint.toml with defaults
 
 | ID | Name | Default severity | Category | Status |
 |---|---|---|---|---|
-| [SOR001](#sor001--missing-require-auth) | `missing-require-auth` | error | Access control | Planned (MVP) |
-| [SOR002](#sor002--unchecked-arithmetic) | `unchecked-arithmetic` | warning | Arithmetic | Planned (MVP) |
-| [SOR003](#sor003--missing-ttl-extension) | `missing-ttl-extension` | warning | Storage / TTL | Planned (MVP) |
-| [SOR004](#sor004--critical-data-in-temporary-storage) | `critical-data-in-temporary` | error | Storage | Planned |
-| [SOR005](#sor005--unbounded-storage-growth) | `unbounded-storage-growth` | warning | Storage / DoS | Planned |
-| [SOR006](#sor006--panic-in-entrypoint) | `panic-in-entrypoint` | warning | Error handling | Planned |
-| [SOR007](#sor007--unprotected-initialize) | `unprotected-initialize` | error | Access control | Planned |
-| [SOR008](#sor008--std-or-float-usage) | `std-or-float-usage` | error | Compatibility | Planned |
+| [SOR001](#sor001--missing-require-auth) | `missing-require-auth` | error | Access control | Implemented |
+| [SOR002](#sor002--unchecked-arithmetic) | `unchecked-arithmetic` | warning | Arithmetic | Implemented |
+| [SOR003](#sor003--missing-ttl-extension) | `missing-ttl-extension` | warning | Storage / TTL | Implemented |
+| [SOR004](#sor004--critical-data-in-temporary-storage) | `critical-data-in-temporary` | error | Storage | Implemented |
+| [SOR005](#sor005--unbounded-storage-growth) | `unbounded-storage-growth` | warning | Storage / DoS | Implemented |
+| [SOR006](#sor006--panic-in-entrypoint) | `panic-in-entrypoint` | warning | Error handling | Implemented |
+| [SOR007](#sor007--unprotected-initialize) | `unprotected-initialize` | error | Access control | Implemented |
+| [SOR008](#sor008--std-or-float-usage) | `std-or-float-usage` | error | Compatibility | Implemented |
+| [SOR009](docs/rules/SOR009.md) | `unprotected-wasm-upgrade` | error | Access control | Implemented |
+| [SOR010](docs/rules/SOR010.md) | `auth-after-state-write` | warning | Access control | Implemented |
+| [SOR011](docs/rules/SOR011.md) | `divide-before-multiply` | warning | Arithmetic | Implemented |
+| [SOR012](docs/rules/SOR012.md) | `negative-amount-unchecked` | warning | Input validation | Implemented |
 
 Severity levels: `error` (likely a real bug or vulnerability), `warning` (risky pattern, review needed), `note` (style or best-practice suggestion).
 
