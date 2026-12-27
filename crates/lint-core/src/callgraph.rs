@@ -38,6 +38,16 @@ impl CallGraph {
     /// Builds a call graph from a parsed file.
     #[must_use]
     pub fn build(file: &File) -> Self {
+        Self::build_multi(&[file])
+    }
+
+    /// Builds a single crate-wide call graph spanning multiple parsed files.
+    ///
+    /// Nodes are collected across all files first so calls in one module
+    /// (e.g. `src/lib.rs`) resolve to helper definitions in sibling modules
+    /// (e.g. `src/auth.rs`).
+    #[must_use]
+    pub fn build_multi(files: &[&File]) -> Self {
         let mut cg = Self {
             graph: DiGraph::new(),
             node_map: HashMap::new(),
@@ -46,8 +56,12 @@ impl CallGraph {
             persistent_ttl_extends: HashSet::new(),
             instance_ttl_extends: HashSet::new(),
         };
-        cg.collect_nodes(file);
-        cg.collect_edges(file);
+        for file in files {
+            cg.collect_nodes(file);
+        }
+        for file in files {
+            cg.collect_edges(file);
+        }
         cg
     }
 
@@ -479,6 +493,28 @@ mod tests {
         assert!(
             !fn_writes_storage(&cg, "entry"),
             "plain map.set must not be misclassified as a storage write"
+        );
+    }
+
+    #[test]
+    fn build_multi_resolves_helpers_across_files() {
+        let lib_rs: syn::File = parse_quote! {
+            impl Token {
+                pub fn transfer(env: Env, from: Address) {
+                    auth::require_signer(&from);
+                    env.storage().persistent().set(&DataKey::X, &1u32);
+                }
+            }
+        };
+        let auth_rs: syn::File = parse_quote! {
+            fn require_signer(who: &Address) {
+                who.require_auth();
+            }
+        };
+        let cg = CallGraph::build_multi(&[&lib_rs, &auth_rs]);
+        assert!(
+            fn_has_auth(&cg, "transfer"),
+            "cross-file helper auth must be credited"
         );
     }
 

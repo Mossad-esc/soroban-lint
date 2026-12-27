@@ -42,7 +42,14 @@ impl Rule for Sor012 {
 
     fn check(&self, ctx: &RuleContext<'_>) -> Vec<Finding> {
         let severity = ctx.config().severity_or(self.default_severity());
-        let cg = CallGraph::build(ctx.ast());
+        let local_cg;
+        let cg = match ctx.call_graph() {
+            Some(shared) => shared,
+            None => {
+                local_cg = CallGraph::build(ctx.ast());
+                &local_cg
+            }
+        };
         let mut findings = Vec::new();
 
         for impl_block in &ctx.model().impls {

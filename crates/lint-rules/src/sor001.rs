@@ -58,8 +58,15 @@ impl Rule for Sor001 {
         let severity = ctx.config().severity_or(self.default_severity());
         let allow = &ctx.config().allow_function_names;
 
-        // Build the call graph for this file so we can credit helpers.
-        let cg = CallGraph::build(ctx.ast());
+        // Use the crate-wide call graph when available, otherwise build per-file.
+        let local_cg;
+        let cg = match ctx.call_graph() {
+            Some(shared) => shared,
+            None => {
+                local_cg = CallGraph::build(ctx.ast());
+                &local_cg
+            }
+        };
 
         let mut findings = Vec::new();
 

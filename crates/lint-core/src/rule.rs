@@ -4,6 +4,7 @@ use std::path::Path;
 
 use syn::File;
 
+use crate::callgraph::CallGraph;
 use crate::finding::Finding;
 use crate::model::ContractModel;
 use crate::severity::Severity;
@@ -59,6 +60,7 @@ pub struct RuleContext<'a> {
     source: &'a str,
     model: &'a ContractModel<'a>,
     config: &'a RuleConfig,
+    call_graph: Option<&'a CallGraph>,
 }
 
 impl<'a> RuleContext<'a> {
@@ -76,7 +78,21 @@ impl<'a> RuleContext<'a> {
             source,
             model,
             config,
+            call_graph: None,
         }
+    }
+
+    /// Attaches a shared crate-wide call graph to this context.
+    #[must_use]
+    pub fn with_call_graph(mut self, call_graph: &'a CallGraph) -> Self {
+        self.call_graph = Some(call_graph);
+        self
+    }
+
+    /// The shared crate-wide call graph, when provided by the runner.
+    #[must_use]
+    pub fn call_graph(&self) -> Option<&'a CallGraph> {
+        self.call_graph
     }
 
     /// The parsed abstract syntax tree of the file.
