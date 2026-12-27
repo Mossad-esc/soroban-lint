@@ -63,11 +63,6 @@ struct TtlInfo {
     persistent_ttl: bool,
     instance_write: bool,
     instance_ttl: bool,
-    /// `true` when the body contains *any* direct `extend_ttl` call,
-    /// regardless of tier.  Used to decide whether the call-graph credit
-    /// should be applied (it is only applied when this is `false`, i.e. the
-    /// body has no direct `extend_ttl` at all and TTL must be in a helper).
-    has_any_direct_ttl: bool,
 }
 
 fn scan_block(block: &Block) -> TtlInfo {
@@ -91,13 +86,10 @@ impl<'ast> Visit<'ast> for TtlVisitor {
                     Tier::Persistent => self.info.persistent_write = true,
                     Tier::Instance => self.info.instance_write = true,
                 },
-                "extend_ttl" => {
-                    self.info.has_any_direct_ttl = true;
-                    match tier {
-                        Tier::Persistent => self.info.persistent_ttl = true,
-                        Tier::Instance => self.info.instance_ttl = true,
-                    }
-                }
+                "extend_ttl" => match tier {
+                    Tier::Persistent => self.info.persistent_ttl = true,
+                    Tier::Instance => self.info.instance_ttl = true,
+                },
                 _ => {}
             }
         }
@@ -162,22 +154,21 @@ impl Rule for Sor003 {
             for ep in &impl_block.entrypoints {
                 let info = scan_block(ep.block);
 
-                // The call-graph credit is only applied when the body has NO
-                // direct `extend_ttl` call at all.  If the body already calls
-                // `extend_ttl` directly (even on the wrong tier), we trust the
-                // per-tier body analysis and do not consult the call graph.
-                // This prevents `instance().extend_ttl(…)` from silencing a
-                // missing `persistent().extend_ttl(…)` finding.
-                let helper_has_ttl =
-                    !info.has_any_direct_ttl && lint_core::fn_has_extend_ttl(&cg, &ep.name);
+                // Credit helper TTL extensions strictly per tier so an
+                // `instance().extend_ttl` helper cannot suppress a missing
+                // `persistent().extend_ttl` write (and vice versa).
+                let persistent_ttl =
+                    info.persistent_ttl || lint_core::fn_has_persistent_extend_ttl(&cg, &ep.name);
+                let instance_ttl =
+                    info.instance_ttl || lint_core::fn_has_instance_extend_ttl(&cg, &ep.name);
 
                 // Persistent write without persistent extend_ttl (direct or helper).
-                if info.persistent_write && !info.persistent_ttl && !helper_has_ttl {
+                if info.persistent_write && !persistent_ttl {
                     findings.push(make_finding(ep, ctx, severity, Tier::Persistent));
                 }
 
                 // Instance write without instance extend_ttl (direct or helper).
-                if info.instance_write && !info.instance_ttl && !helper_has_ttl {
+                if info.instance_write && !instance_ttl {
                     findings.push(make_finding(ep, ctx, severity, Tier::Instance));
                 }
             }

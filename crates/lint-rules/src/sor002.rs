@@ -277,7 +277,9 @@ impl Rule for Sor002 {
 
     fn check(&self, ctx: &RuleContext<'_>) -> Vec<Finding> {
         let severity = ctx.config().severity_or(self.default_severity());
-        let rule_cfg = Sor002Config::default();
+        let rule_cfg = Sor002Config {
+            check_cargo_profile: ctx.config().check_cargo_profile.unwrap_or(true),
+        };
         let mut findings = Vec::new();
 
         // ── Part 1: AST analysis ──────────────────────────────────────────
