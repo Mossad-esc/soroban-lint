@@ -16,6 +16,9 @@ pub mod sor009;
 pub mod sor010;
 pub mod sor011;
 pub mod sor012;
+pub mod sor013;
+pub mod sor014;
+pub mod sor015;
 
 use lint_core::{RuleRegistry, RuleStatus};
 
@@ -78,6 +81,21 @@ pub fn builtin_registry() -> RuleRegistry {
     registry.register(
         Box::new(sor012::Sor012),
         "Input validation",
+        RuleStatus::Implemented,
+    );
+    registry.register(
+        Box::new(sor013::Sor013),
+        "Storage",
+        RuleStatus::Implemented,
+    );
+    registry.register(
+        Box::new(sor014::Sor014),
+        "Access control",
+        RuleStatus::Implemented,
+    );
+    registry.register(
+        Box::new(sor015::Sor015),
+        "Access control",
         RuleStatus::Implemented,
     );
 
@@ -162,6 +180,24 @@ mod tests {
             "negative-amount-unchecked",
             Severity::Warning,
             "Input validation",
+        ),
+        (
+            "SOR013",
+            "storage-key-collision",
+            Severity::Warning,
+            "Storage",
+        ),
+        (
+            "SOR014",
+            "auth-key-mismatch",
+            Severity::Warning,
+            "Access control",
+        ),
+        (
+            "SOR015",
+            "untrusted-token-address",
+            Severity::Warning,
+            "Access control",
         ),
     ];
 

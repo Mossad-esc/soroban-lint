@@ -242,6 +242,9 @@ soroban-lint init                  # writes soroban-lint.toml with defaults
 | [SOR010](docs/rules/SOR010.md) | `auth-after-state-write` | warning | Access control | Implemented |
 | [SOR011](docs/rules/SOR011.md) | `divide-before-multiply` | warning | Arithmetic | Implemented |
 | [SOR012](docs/rules/SOR012.md) | `negative-amount-unchecked` | warning | Input validation | Implemented |
+| [SOR013](docs/rules/SOR013.md) | `storage-key-collision` | warning | Storage | Implemented |
+| [SOR014](docs/rules/SOR014.md) | `auth-key-mismatch` | warning | Access control | Implemented |
+| [SOR015](docs/rules/SOR015.md) | `untrusted-token-address` | warning | Access control | Implemented |
 
 Severity levels: `error` (likely a real bug or vulnerability), `warning` (risky pattern, review needed), `note` (style or best-practice suggestion).
 

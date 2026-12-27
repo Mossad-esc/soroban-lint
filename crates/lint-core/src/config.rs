@@ -97,7 +97,7 @@ struct RawConfig {
 /// The known valid rule IDs.
 const KNOWN_RULE_IDS: &[&str] = &[
     "SOR001", "SOR002", "SOR003", "SOR004", "SOR005", "SOR006", "SOR007", "SOR008", "SOR009",
-    "SOR010", "SOR011", "SOR012",
+    "SOR010", "SOR011", "SOR012", "SOR013", "SOR014", "SOR015",
 ];
 
 /// Resolved `[general]` settings.
@@ -372,6 +372,18 @@ enabled = true
 severity = "warning"
 
 [rules.SOR012]
+enabled = true
+severity = "warning"
+
+[rules.SOR013]
+enabled = true
+severity = "warning"
+
+[rules.SOR014]
+enabled = true
+severity = "warning"
+
+[rules.SOR015]
 enabled = true
 severity = "warning"
 
