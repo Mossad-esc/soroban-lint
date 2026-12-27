@@ -1,10 +1,9 @@
 # soroban-lint
 
-**A static analyzer and linter for Soroban smart contracts on Stellar.**
-Catch missing authorization, unchecked arithmetic, storage and TTL mistakes, and other known Soroban pitfalls before they reach the network. Think "Slither for Soroban."
+**A fast, zero-compile static analyzer, PR-diff linter, and lightweight LSP for Soroban smart contracts on Stellar.**
+Catch missing authorization, unchecked arithmetic, storage and TTL mistakes, unsafe Wasm upgrades, and other Soroban pitfalls in CI, pre-commit, or your editor — no nightly toolchain or full build required.
 
-[![CI](https://img.shields.io/badge/CI-passing-brightgreen)](#)
-[![Crates.io](https://img.shields.io/badge/crates.io-soroban--lint-orange)](#)
+[![CI](https://github.com/Mossad-esc/soroban-lint/actions/workflows/ci.yml/badge.svg)](https://github.com/Mossad-esc/soroban-lint/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)](#license)
 [![Rust](https://img.shields.io/badge/rust-stable-informational)](#requirements)
 [![Status](https://img.shields.io/badge/status-early%20development-yellow)](#project-status)
@@ -732,7 +731,7 @@ soroban-lint/
 │       ├── vulnerable/         # Contracts that SHOULD trigger a rule
 │       └── safe/               # Contracts that should NOT trigger
 ├── docs/
-│   ├── rules/                  # SOR001.md ... SOR008.md
+│   ├── rules/                  # SOR001.md ... SOR015.md
 │   └── book/                   # mdBook sources
 ├── action.yml                  # Reusable GitHub Action
 ├── soroban-lint.toml           # Example config
@@ -758,7 +757,7 @@ use syn::visit::Visit;
 pub struct MyRule;
 
 impl Rule for MyRule {
-    fn id(&self) -> &'static str { "SOR009" }
+    fn id(&self) -> &'static str { "SOR016" }
     fn name(&self) -> &'static str { "my-rule" }
     fn default_severity(&self) -> Severity { Severity::Warning }
 
@@ -780,7 +779,7 @@ impl<'ast, 'a> Visit<'ast> for MyVisitor<'a> {
 ```
 
 4. **Register it** in `crates/lint-rules/src/lib.rs`.
-5. **Document it** in `docs/rules/SOR009.md` with: description, rationale, vulnerable example, safe example, configuration options, known false positives, and references.
+5. **Document it** in `docs/rules/SOR016.md` with: description, rationale, vulnerable example, safe example, configuration options, known false positives, and references.
 6. **Add snapshot tests** (see [Testing](#testing)).
 7. **Update the catalog** in this README and in `CHANGELOG.md`.
 
@@ -838,35 +837,37 @@ Type-aware analysis via `dylint` is on the [roadmap](#roadmap) to address severa
 ## Roadmap
 
 **Phase 1: MVP**
-- [ ] Workspace scaffolding, CLI, directory discovery
-- [ ] `#[contractimpl]` and entrypoint detection
-- [ ] SOR001 `missing-require-auth`
-- [ ] SOR002 `unchecked-arithmetic` (including `Cargo.toml` profile check)
-- [ ] SOR003 `missing-ttl-extension`
-- [ ] Pretty terminal output
-- [ ] Fixture and snapshot test suite
+- [x] Workspace scaffolding, CLI, directory discovery
+- [x] `#[contractimpl]` and entrypoint detection
+- [x] SOR001 `missing-require-auth`
+- [x] SOR002 `unchecked-arithmetic` (including `Cargo.toml` profile check)
+- [x] SOR003 `missing-ttl-extension`
+- [x] Pretty terminal output
+- [x] Fixture and snapshot test suite
 
 **Phase 2: Usable in teams**
-- [ ] JSON and SARIF output
-- [ ] `soroban-lint.toml` configuration
-- [ ] Inline suppression comments
-- [ ] Reusable GitHub Action
-- [ ] Intra-crate call graph (credit helpers for auth and TTL)
-- [ ] SOR004, SOR005, SOR006
-- [ ] mdBook documentation site with one page per rule
+- [x] JSON and SARIF output
+- [x] `soroban-lint.toml` configuration
+- [x] Inline suppression comments
+- [x] Reusable GitHub Action
+- [x] Crate-wide call graph (credit helpers for auth, storage writes, and per-tier TTL)
+- [x] SOR004, SOR005, SOR006
+- [x] mdBook documentation site with one page per rule
 
 **Phase 3: Hardening**
-- [ ] SOR007, SOR008
-- [ ] Corpus testing against open-source Soroban projects and a published false-positive report
-- [ ] Prebuilt binaries via `cargo-dist`
-- [ ] Parallel scanning with `rayon`
-- [ ] Baseline files (ignore existing findings, fail only on new ones)
+- [x] SOR007, SOR008
+- [x] Corpus testing against open-source Soroban projects and a published false-positive report
+- [x] Prebuilt binaries via `cargo-dist`
+- [x] Parallel scanning with `rayon`
+- [x] Baseline files (ignore existing findings, fail only on new ones)
 
 **Phase 4: Advanced**
+- [x] SOR009–SOR015 (upgrade safety, auth ordering, divide-before-multiply, negative amounts, key collision, auth-key mismatch, untrusted token address)
+- [x] PR-diff mode (`--changed-since <REF>`) and `.pre-commit-hooks.yaml`
+- [x] Lightweight stdio Language Server (`soroban-lint lsp`)
+- [ ] VS Code extension packaging
 - [ ] `--fix` for simple, safe rewrites
-- [ ] Language Server (`tower-lsp`) and VS Code extension
 - [ ] Type-aware rules via `dylint`
-- [ ] Storage-layout and upgrade-safety checks
 - [ ] WebAssembly playground
 
 Have an idea? [Open an issue](https://github.com/Mossad-esc/soroban-lint/issues).
