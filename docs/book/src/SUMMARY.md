@@ -23,6 +23,13 @@
 - [SOR006: Panic in entrypoint](../rules/SOR006.md)
 - [SOR007: Unprotected initialize](../rules/SOR007.md)
 - [SOR008: std or float usage](../rules/SOR008.md)
+- [SOR009: Unprotected Wasm upgrade](../rules/SOR009.md)
+- [SOR010: Auth after state write](../rules/SOR010.md)
+- [SOR011: Divide before multiply](../rules/SOR011.md)
+- [SOR012: Negative amount unchecked](../rules/SOR012.md)
+- [SOR013: Storage key collision](../rules/SOR013.md)
+- [SOR014: Auth key mismatch](../rules/SOR014.md)
+- [SOR015: Untrusted token address](../rules/SOR015.md)
 
 ---
 
