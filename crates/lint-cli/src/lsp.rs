@@ -85,20 +85,14 @@ pub fn serve<R: BufRead, W: Write>(reader: &mut R, writer: &mut W) -> io::Result
             Some("initialized") => {}
             Some("textDocument/didOpen") => {
                 if let (Some(uri), Some(text)) = (
-                    params
-                        .pointer("/textDocument/uri")
-                        .and_then(Value::as_str),
-                    params
-                        .pointer("/textDocument/text")
-                        .and_then(Value::as_str),
+                    params.pointer("/textDocument/uri").and_then(Value::as_str),
+                    params.pointer("/textDocument/text").and_then(Value::as_str),
                 ) {
                     publish_for_text(writer, uri, text, &registry, &workspace_config)?;
                 }
             }
             Some("textDocument/didChange") => {
-                let uri = params
-                    .pointer("/textDocument/uri")
-                    .and_then(Value::as_str);
+                let uri = params.pointer("/textDocument/uri").and_then(Value::as_str);
                 let text = params
                     .get("contentChanges")
                     .and_then(Value::as_array)
@@ -110,23 +104,19 @@ pub fn serve<R: BufRead, W: Write>(reader: &mut R, writer: &mut W) -> io::Result
                 }
             }
             Some("textDocument/didSave") => {
-                if let Some(uri) = params
-                    .pointer("/textDocument/uri")
-                    .and_then(Value::as_str)
-                {
-                    let text = params.get("text").and_then(Value::as_str).map(str::to_owned).or_else(
-                        || uri_to_path(uri).and_then(|p| std::fs::read_to_string(p).ok()),
-                    );
+                if let Some(uri) = params.pointer("/textDocument/uri").and_then(Value::as_str) {
+                    let text = params
+                        .get("text")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned)
+                        .or_else(|| uri_to_path(uri).and_then(|p| std::fs::read_to_string(p).ok()));
                     if let Some(text) = text {
                         publish_for_text(writer, uri, &text, &registry, &workspace_config)?;
                     }
                 }
             }
             Some("textDocument/didClose") => {
-                if let Some(uri) = params
-                    .pointer("/textDocument/uri")
-                    .and_then(Value::as_str)
-                {
+                if let Some(uri) = params.pointer("/textDocument/uri").and_then(Value::as_str) {
                     publish_diagnostics(writer, uri, Vec::new())?;
                 }
             }
@@ -326,14 +316,14 @@ fn read_message<R: BufRead>(reader: &mut R) -> io::Result<Option<Value>> {
 
     let mut body = vec![0u8; len];
     reader.read_exact(&mut body)?;
-    let msg: Value = serde_json::from_slice(&body)
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    let msg: Value =
+        serde_json::from_slice(&body).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     Ok(Some(msg))
 }
 
 fn write_message<W: Write>(writer: &mut W, msg: &Value) -> io::Result<()> {
-    let body = serde_json::to_vec(msg)
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    let body =
+        serde_json::to_vec(msg).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     write!(writer, "Content-Length: {}\r\n\r\n", body.len())?;
     writer.write_all(&body)?;
     writer.flush()
@@ -468,10 +458,7 @@ impl Vault {
 
         // 1. initialize response
         assert_eq!(msgs[0]["id"], 1);
-        assert_eq!(
-            msgs[0]["result"]["serverInfo"]["name"],
-            "soroban-lint"
-        );
+        assert_eq!(msgs[0]["result"]["serverInfo"]["name"], "soroban-lint");
 
         // 2. publishDiagnostics includes SOR009
         assert_eq!(msgs[1]["method"], "textDocument/publishDiagnostics");

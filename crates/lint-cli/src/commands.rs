@@ -553,10 +553,7 @@ fn changed_rust_files(git_ref: &str, paths: &[PathBuf]) -> Result<Vec<PathBuf>, 
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!(
-            "`git diff {git_ref}` failed: {}",
-            stderr.trim()
-        ));
+        return Err(format!("`git diff {git_ref}` failed: {}", stderr.trim()));
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);

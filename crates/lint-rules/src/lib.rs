@@ -83,11 +83,7 @@ pub fn builtin_registry() -> RuleRegistry {
         "Input validation",
         RuleStatus::Implemented,
     );
-    registry.register(
-        Box::new(sor013::Sor013),
-        "Storage",
-        RuleStatus::Implemented,
-    );
+    registry.register(Box::new(sor013::Sor013), "Storage", RuleStatus::Implemented);
     registry.register(
         Box::new(sor014::Sor014),
         "Access control",

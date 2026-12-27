@@ -200,7 +200,12 @@ fn is_token_client_ctor(func: &Expr) -> bool {
     let Expr::Path(ep) = func else {
         return false;
     };
-    let segs: Vec<String> = ep.path.segments.iter().map(|s| s.ident.to_string()).collect();
+    let segs: Vec<String> = ep
+        .path
+        .segments
+        .iter()
+        .map(|s| s.ident.to_string())
+        .collect();
     if segs.last().map(String::as_str) != Some("new") {
         return false;
     }

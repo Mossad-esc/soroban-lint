@@ -80,11 +80,8 @@ impl Rule for Sor014 {
                     continue;
                 }
 
-                let authed_list: Vec<&str> = visitor
-                    .authed_addrs
-                    .iter()
-                    .map(String::as_str)
-                    .collect();
+                let authed_list: Vec<&str> =
+                    visitor.authed_addrs.iter().map(String::as_str).collect();
                 let mut unauthed_keyed: Vec<&str> = visitor
                     .keyed_addrs
                     .iter()
