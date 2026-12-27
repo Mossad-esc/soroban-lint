@@ -120,6 +120,10 @@ pub struct CheckArgs {
     /// Write current findings to the --baseline file and exit 0.
     #[arg(long)]
     pub update_baseline: bool,
+
+    /// Analyze only Rust files changed relative to this git ref (e.g. origin/main).
+    #[arg(long, value_name = "REF")]
+    pub changed_since: Option<String>,
 }
 
 /// Arguments for `explain`.

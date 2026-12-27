@@ -22,9 +22,9 @@ use std::time::Instant;
 
 use lint_core::{
     apply_baseline, apply_suppressions, baseline_from_findings, find_config, load_baseline,
-    load_config, save_baseline, scan_suppressions, ConfigError, ContractModel, DiscoveryOptions,
-    Finding, LintConfig, ResolvedRuleConfig, RuleConfig, RuleContext, RuleRegistry, RuleStatus,
-    Severity,
+    load_config, save_baseline, scan_suppressions, CallGraph, ConfigError, ContractModel,
+    DiscoveryOptions, Finding, LintConfig, ResolvedRuleConfig, RuleConfig, RuleContext,
+    RuleRegistry, RuleStatus, Severity,
 };
 use lint_report::{
     json::JsonReporter, pretty::PrettyReporter, sarif::SarifReporter, Report, Reporter,
@@ -90,7 +90,41 @@ pub fn check(args: CheckArgs) -> ExitCode {
     let mut options = DiscoveryOptions::with_include_tests(include_tests);
     options.exclude = lint_config.general.exclude.clone();
 
-    let discovery = lint_core::discover(&args.path, &options);
+    let discovery = if let Some(ref git_ref) = args.changed_since {
+        match changed_rust_files(git_ref, &args.path) {
+            Ok(changed_paths) => {
+                if changed_paths.is_empty() {
+                    let report = Report {
+                        findings: Vec::new(),
+                        files_scanned: 0,
+                        elapsed: start.elapsed(),
+                        baselined_count: 0,
+                    };
+                    let rendered = match args.format {
+                        Format::Pretty => PrettyReporter::new(use_color).render(&report),
+                        Format::Json => JsonReporter::new().render(&report),
+                        Format::Sarif => SarifReporter::new().render(&report),
+                    };
+                    if let Ok(text) = rendered {
+                        if let Some(ref output_path) = args.output {
+                            let _ = write_file(output_path, &text);
+                        } else {
+                            print!("{text}");
+                            let _ = io::stdout().flush();
+                        }
+                    }
+                    return ExitCode::Clean;
+                }
+                lint_core::discover(&changed_paths, &options)
+            }
+            Err(msg) => {
+                eprintln!("error: {msg}");
+                return ExitCode::Error;
+            }
+        }
+    } else {
+        lint_core::discover(&args.path, &options)
+    };
 
     let had_parse_errors = discovery.has_errors();
     for error in &discovery.errors {
@@ -103,27 +137,40 @@ pub fn check(args: CheckArgs) -> ExitCode {
         );
     }
 
-    // ── Analysis (parallel per-file) ──────────────────────────────────────
-    // We parallelize by parsing and running all rules on each file concurrently.
-    // Each file is fully independent: the call graph is built per-file and
-    // never shared between threads.  RAYON_NUM_THREADS is honoured automatically.
-    //
-    // Because `syn::File` is not `Send`, we collect (path, source) pairs from
-    // discovery and re-parse inside the parallel closure.
+    // ── Analysis (parallel per-file, shared crate-wide call graphs) ───────
+    // Group discovered files by crate (when known) and build one shared
+    // CallGraph per crate so helpers defined in sibling modules (e.g.
+    // src/auth.rs) are credited to entrypoints in src/lib.rs.
     let files_scanned = discovery.files.len() + discovery.errors.len();
 
     use rayon::prelude::*;
+    use std::collections::HashMap;
+    use std::sync::Arc;
 
-    // Collect (path, source) pairs to avoid Send issues with pre-parsed ASTs.
-    let file_inputs: Vec<(std::path::PathBuf, String)> = discovery
+    let mut crate_graphs: HashMap<String, Arc<CallGraph>> = HashMap::new();
+    {
+        let mut by_crate: HashMap<String, Vec<&syn::File>> = HashMap::new();
+        for sf in &discovery.files {
+            if let Some(ref cname) = sf.crate_name {
+                by_crate.entry(cname.clone()).or_default().push(&sf.ast);
+            }
+        }
+        for (cname, asts) in by_crate {
+            crate_graphs.insert(cname, Arc::new(CallGraph::build_multi(&asts)));
+        }
+    }
+
+    // Collect (path, source, optional crate_name) tuples to avoid Send issues
+    // with pre-parsed `syn::File` ASTs.
+    let file_inputs: Vec<(PathBuf, String, Option<String>)> = discovery
         .files
         .into_iter()
-        .map(|sf| (sf.path, sf.source))
+        .map(|sf| (sf.path, sf.source, sf.crate_name))
         .collect();
 
     let per_file_results: Vec<Vec<Finding>> = file_inputs
         .par_iter()
-        .map(|(path, source)| {
+        .map(|(path, source, crate_name)| {
             // Re-parse; this is cheap relative to rule execution.
             let ast = match syn::parse_file(source) {
                 Ok(a) => a,
@@ -131,6 +178,10 @@ pub fn check(args: CheckArgs) -> ExitCode {
             };
             let model = ContractModel::build(&ast);
             let supp_map = scan_suppressions(source);
+            let crate_cg = crate_name
+                .as_deref()
+                .and_then(|name| crate_graphs.get(name))
+                .map(Arc::as_ref);
 
             let mut file_findings: Vec<Finding> = Vec::new();
 
@@ -158,7 +209,10 @@ pub fn check(args: CheckArgs) -> ExitCode {
                     continue;
                 }
                 let rule_config = resolved_to_rule_config(&resolved);
-                let ctx = RuleContext::new(&ast, path, source, &model, &rule_config);
+                let mut ctx = RuleContext::new(&ast, path, source, &model, &rule_config);
+                if let Some(cg) = crate_cg {
+                    ctx = ctx.with_call_graph(cg);
+                }
                 file_findings.extend(entry.rule().check(&ctx));
             }
 
@@ -486,4 +540,38 @@ fn detect_workspace_root(paths: &[PathBuf]) -> PathBuf {
         }
     }
     std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+}
+
+/// Returns existing `.rs` files changed relative to `git_ref` (restricted to
+/// `paths` when non-empty).
+fn changed_rust_files(git_ref: &str, paths: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+    let output = std::process::Command::new("git")
+        .args(["diff", "--name-only", "--diff-filter=ACMR", git_ref, "--"])
+        .args(paths)
+        .output()
+        .map_err(|e| format!("failed to run `git diff`: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!(
+            "`git diff {git_ref}` failed: {}",
+            stderr.trim()
+        ));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let mut files = Vec::new();
+    for line in stdout.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || !trimmed.ends_with(".rs") {
+            continue;
+        }
+        let path = PathBuf::from(trimmed);
+        if path.is_file() {
+            files.push(path);
+        }
+    }
+    files.sort();
+    files.dedup();
+    Ok(files)
 }

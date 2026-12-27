@@ -1,0 +1,7 @@
+- id: soroban-lint
+  name: soroban-lint
+  description: Static analyzer and linter for Soroban smart contracts on Stellar
+  entry: soroban-lint check
+  language: system
+  types: [rust]
+  pass_filenames: true
