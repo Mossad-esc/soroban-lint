@@ -16,6 +16,8 @@ use petgraph::graph::{DiGraph, NodeIndex};
 use syn::visit::Visit;
 use syn::{Block, Expr, ExprCall, ExprMethodCall, File, ImplItem, Item};
 
+use crate::util::chain_contains;
+
 // ─── Public types ─────────────────────────────────────────────────────────────
 
 /// A directed call graph for one file.
@@ -24,6 +26,12 @@ pub struct CallGraph {
     node_map: HashMap<String, NodeIndex>,
     /// All call-site names recorded for each node (resolved + unresolved).
     callsites: HashMap<NodeIndex, Vec<String>>,
+    /// Nodes that directly invoke `env.storage()...set/remove/bump/extend_ttl`.
+    storage_writes: HashSet<NodeIndex>,
+    /// Nodes that directly invoke `env.storage().persistent().extend_ttl(...)`.
+    persistent_ttl_extends: HashSet<NodeIndex>,
+    /// Nodes that directly invoke `env.storage().instance().extend_ttl(...)`.
+    instance_ttl_extends: HashSet<NodeIndex>,
 }
 
 impl CallGraph {
@@ -34,10 +42,46 @@ impl CallGraph {
             graph: DiGraph::new(),
             node_map: HashMap::new(),
             callsites: HashMap::new(),
+            storage_writes: HashSet::new(),
+            persistent_ttl_extends: HashSet::new(),
+            instance_ttl_extends: HashSet::new(),
         };
         cg.collect_nodes(file);
         cg.collect_edges(file);
         cg
+    }
+
+    /// Returns `true` when `start`, or any function it transitively calls,
+    /// performs a direct storage write (`storage()...set/remove/bump/extend_ttl`).
+    #[must_use]
+    pub fn reaches_storage_write(&self, start: &str) -> bool {
+        let Some(&start_idx) = self.node_map.get(start) else {
+            return false;
+        };
+        let mut visited = HashSet::new();
+        self.dfs_node_set(start_idx, &self.storage_writes, &mut visited)
+    }
+
+    /// Returns `true` when `start`, or any function it transitively calls,
+    /// extends TTL on the `persistent` storage tier.
+    #[must_use]
+    pub fn reaches_persistent_extend_ttl(&self, start: &str) -> bool {
+        let Some(&start_idx) = self.node_map.get(start) else {
+            return false;
+        };
+        let mut visited = HashSet::new();
+        self.dfs_node_set(start_idx, &self.persistent_ttl_extends, &mut visited)
+    }
+
+    /// Returns `true` when `start`, or any function it transitively calls,
+    /// extends TTL on the `instance` storage tier.
+    #[must_use]
+    pub fn reaches_instance_extend_ttl(&self, start: &str) -> bool {
+        let Some(&start_idx) = self.node_map.get(start) else {
+            return false;
+        };
+        let mut visited = HashSet::new();
+        self.dfs_node_set(start_idx, &self.instance_ttl_extends, &mut visited)
     }
 
     /// Returns `true` when `start`, or any function it transitively calls,
@@ -90,12 +134,21 @@ impl CallGraph {
                 Item::Fn(f) => {
                     let caller_name = f.sig.ident.to_string();
                     let caller_idx = self.get_or_insert(&caller_name);
-                    let sites = all_callsites_in_block(&f.block);
+                    let info = collect_block_info(&f.block);
+                    if info.writes_storage {
+                        self.storage_writes.insert(caller_idx);
+                    }
+                    if info.persistent_ttl {
+                        self.persistent_ttl_extends.insert(caller_idx);
+                    }
+                    if info.instance_ttl {
+                        self.instance_ttl_extends.insert(caller_idx);
+                    }
                     self.callsites
                         .entry(caller_idx)
                         .or_default()
-                        .extend(sites.iter().cloned());
-                    for callee in &sites {
+                        .extend(info.callees.iter().cloned());
+                    for callee in &info.callees {
                         if self.node_map.contains_key(callee.as_str()) {
                             let callee_idx = self.get_or_insert(callee);
                             self.graph.add_edge(caller_idx, callee_idx, ());
@@ -107,12 +160,21 @@ impl CallGraph {
                         if let ImplItem::Fn(m) = impl_item {
                             let caller_name = m.sig.ident.to_string();
                             let caller_idx = self.get_or_insert(&caller_name);
-                            let sites = all_callsites_in_block(&m.block);
+                            let info = collect_block_info(&m.block);
+                            if info.writes_storage {
+                                self.storage_writes.insert(caller_idx);
+                            }
+                            if info.persistent_ttl {
+                                self.persistent_ttl_extends.insert(caller_idx);
+                            }
+                            if info.instance_ttl {
+                                self.instance_ttl_extends.insert(caller_idx);
+                            }
                             self.callsites
                                 .entry(caller_idx)
                                 .or_default()
-                                .extend(sites.iter().cloned());
-                            for callee in &sites {
+                                .extend(info.callees.iter().cloned());
+                            for callee in &info.callees {
                                 if self.node_map.contains_key(callee.as_str()) {
                                     let callee_idx = self.get_or_insert(callee);
                                     self.graph.add_edge(caller_idx, callee_idx, ());
@@ -153,34 +215,76 @@ impl CallGraph {
         }
         false
     }
+    fn dfs_node_set(
+        &self,
+        node: NodeIndex,
+        targets: &HashSet<NodeIndex>,
+        visited: &mut HashSet<NodeIndex>,
+    ) -> bool {
+        if !visited.insert(node) {
+            return false;
+        }
+        if targets.contains(&node) {
+            return true;
+        }
+        for neighbor in self.graph.neighbors(node) {
+            if self.dfs_node_set(neighbor, targets, visited) {
+                return true;
+            }
+        }
+        false
+    }
 }
 
 // ─── Call-site collector ──────────────────────────────────────────────────────
 
-fn all_callsites_in_block(block: &Block) -> Vec<String> {
-    let mut v = CalleeVisitor {
-        callees: Vec::new(),
-    };
-    v.visit_block(block);
-    v.callees
+#[derive(Default)]
+struct BlockCallInfo {
+    callees: Vec<String>,
+    writes_storage: bool,
+    persistent_ttl: bool,
+    instance_ttl: bool,
 }
 
+fn collect_block_info(block: &Block) -> BlockCallInfo {
+    let mut v = CalleeVisitor::default();
+    v.visit_block(block);
+    v.info
+}
+
+#[derive(Default)]
 struct CalleeVisitor {
-    callees: Vec<String>,
+    info: BlockCallInfo,
 }
 
 impl<'ast> Visit<'ast> for CalleeVisitor {
     fn visit_expr_call(&mut self, call: &'ast ExprCall) {
         if let Expr::Path(ep) = call.func.as_ref() {
             if let Some(last) = ep.path.segments.last() {
-                self.callees.push(last.ident.to_string());
+                self.info.callees.push(last.ident.to_string());
             }
         }
         syn::visit::visit_expr_call(self, call);
     }
 
     fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
-        self.callees.push(call.method.to_string());
+        let method = call.method.to_string();
+        self.info.callees.push(method.clone());
+
+        if matches!(method.as_str(), "set" | "remove" | "bump" | "extend_ttl") {
+            let expr = Expr::MethodCall(call.clone());
+            if chain_contains(&expr, "storage") {
+                if method == "extend_ttl" {
+                    if chain_contains(&expr, "persistent") {
+                        self.info.persistent_ttl = true;
+                    } else if chain_contains(&expr, "instance") {
+                        self.info.instance_ttl = true;
+                    }
+                }
+                self.info.writes_storage = true;
+            }
+        }
+
         syn::visit::visit_expr_method_call(self, call);
     }
 }
@@ -202,10 +306,29 @@ pub fn fn_has_extend_ttl(cg: &CallGraph, fn_name: &str) -> bool {
     cg.reaches(fn_name, &|n| n == "extend_ttl")
 }
 
-/// `true` when `fn_name` or any transitive callee invokes `set` or `remove`.
+/// `true` when `fn_name` or any transitive callee extends TTL on the
+/// `persistent` storage tier.
+#[must_use]
+pub fn fn_has_persistent_extend_ttl(cg: &CallGraph, fn_name: &str) -> bool {
+    cg.reaches_persistent_extend_ttl(fn_name)
+}
+
+/// `true` when `fn_name` or any transitive callee extends TTL on the
+/// `instance` storage tier.
+#[must_use]
+pub fn fn_has_instance_extend_ttl(cg: &CallGraph, fn_name: &str) -> bool {
+    cg.reaches_instance_extend_ttl(fn_name)
+}
+
+/// `true` when `fn_name` or any transitive callee writes to contract storage
+/// (chain contains `storage()` and ends in `set`, `remove`, `bump`, or
+/// `extend_ttl`).
+///
+/// Unlike naive method-name matching, plain `map.set(...)` calls do **not**
+/// trigger this predicate.
 #[must_use]
 pub fn fn_writes_storage(cg: &CallGraph, fn_name: &str) -> bool {
-    cg.reaches(fn_name, &|n| n == "set" || n == "remove")
+    cg.reaches_storage_write(fn_name)
 }
 
 // ─── Tests ───────────────────────────────────────────────────────────────────
@@ -340,6 +463,38 @@ mod tests {
         };
         let cg = build(file);
         assert!(fn_writes_storage(&cg, "entry"));
+    }
+
+    #[test]
+    fn map_set_in_helper_is_not_storage_write() {
+        let file: syn::File = parse_quote! {
+            impl Token {
+                pub fn entry(mut m: Map<u32, u32>) { Self::update_map(&mut m); }
+                fn update_map(m: &mut Map<u32, u32>) {
+                    m.set(1u32, 2u32);
+                }
+            }
+        };
+        let cg = build(file);
+        assert!(
+            !fn_writes_storage(&cg, "entry"),
+            "plain map.set must not be misclassified as a storage write"
+        );
+    }
+
+    #[test]
+    fn per_tier_ttl_tracking_distinguishes_tiers() {
+        let file: syn::File = parse_quote! {
+            impl Token {
+                pub fn entry(env: Env) { Self::bump_instance(&env); }
+                fn bump_instance(env: &Env) {
+                    env.storage().instance().extend_ttl(100u32, 1000u32);
+                }
+            }
+        };
+        let cg = build(file);
+        assert!(fn_has_instance_extend_ttl(&cg, "entry"));
+        assert!(!fn_has_persistent_extend_ttl(&cg, "entry"));
     }
 
     #[test]
